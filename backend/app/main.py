@@ -2,6 +2,8 @@ from fastapi import FastAPI
 
 from app.api.restaurants import router as restaurant_router
 
+from app.api.auth import router as auth_router
+
 app = FastAPI(
     title="Twiggy Genie API",
     description="AI-powered food ordering platform using MCP.",
@@ -29,4 +31,8 @@ async def health_check():
 app.include_router(
     restaurant_router,
     prefix="/api",
+)
+app.include_router(
+    auth_router, 
+    prefix="/api"
 )
