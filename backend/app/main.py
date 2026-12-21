@@ -1,10 +1,11 @@
-
 from fastapi import FastAPI
+
+from app.api.restaurants import router as restaurant_router
 
 app = FastAPI(
     title="Twiggy Genie API",
     description="AI-powered food ordering platform using MCP.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 
@@ -12,7 +13,7 @@ app = FastAPI(
 async def root():
     return {
         "message": "Welcome to Twiggy Genie!",
-        "status": "running"
+        "status": "running",
     }
 
 
@@ -21,5 +22,11 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "twiggy-genie",
-        "version": "0.1.0"
+        "version": "0.2.0",
     }
+
+
+app.include_router(
+    restaurant_router,
+    prefix="/api",
+)
