@@ -3,7 +3,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-
+from app.core.dependencies import get_current_user
+from app.schemas.auth import (
+    CurrentUserResponse,
+    ProfileUpdateRequest,
+)
 from app.database.dependencies import get_db
 from app.models import User, UserProfile
 from app.schemas.auth import (
@@ -96,4 +100,33 @@ def login_user(
     return AuthResponse(
         access_token=token,
         user=user,
+    )
+
+@router.get("/me", response_model=CurrentUserResponse)
+def get_my_profile(
+    current_user: User = Depends(get_current_user),
+):
+    return CurrentUserResponse(
+        user=current_user,
+        profile=current_user.profile,
+    )
+
+
+@router.patch("/me", response_model=CurrentUserResponse)
+def update_my_profile(
+    payload: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    updates = payload.model_dump(exclude_unset=True)
+
+    for field, value in updates.items():
+        setattr(current_user.profile, field, value)
+
+    db.commit()
+    db.refresh(current_user)
+
+    return CurrentUserResponse(
+        user=current_user,
+        profile=current_user.profile,
     )

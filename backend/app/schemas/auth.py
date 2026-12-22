@@ -28,6 +28,33 @@ class UserResponse(BaseModel):
     email: EmailStr
 
 
+class ProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    diet: str
+    allergens: list[str]
+    city: str
+    budget: Decimal
+    delivery_address: str | None
+    latitude: float | None
+    longitude: float | None
+
+
+class CurrentUserResponse(BaseModel):
+    user: UserResponse
+    profile: ProfileResponse
+
+
+class ProfileUpdateRequest(BaseModel):
+    city: str | None = Field(default=None, min_length=2, max_length=100)
+    diet: Literal["veg", "nonveg", "jain", "eggetarian"] | None = None
+    allergens: list[str] | None = None
+    budget: Decimal | None = Field(default=None, ge=0)
+    delivery_address: str | None = Field(default=None, max_length=500)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
 class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
