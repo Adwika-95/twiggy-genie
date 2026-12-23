@@ -5,7 +5,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Cart, CartItem, Dish, Restaurant
+from app.models import Cart, CartItem, Dish, Restaurant, UserProfile
+from app.services.guardrail_service import validate_dish_for_profile
 
 
 def get_active_cart(db: Session, user_id: int):
@@ -37,9 +38,21 @@ def add_item_to_cart(
             detail="Dish not found.",
         )
 
+    # Load the user's dietary and allergen preferences.
+    profile = db.get(UserProfile, user_id)
+
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your user profile is incomplete.",
+        )
+
+    # Enforce dietary and allergen restrictions before adding the dish.
+    validate_dish_for_profile(dish, profile)
+
     restaurant = db.get(Restaurant, dish.restaurant_id)
 
-    if not restaurant.is_open:
+    if restaurant is None or not restaurant.is_open:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This restaurant is currently closed.",
@@ -186,7 +199,6 @@ def remove_cart_item(
     if remaining_item is None:
         cart.status = "abandoned"
 
-    # Also update the timestamp when an item is removed.
     cart.updated_at = func.now()
 
     db.commit()

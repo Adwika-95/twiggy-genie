@@ -4,17 +4,15 @@ from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
     Cart,
     CartItem,
-    Dish,
     Order,
     OrderConfirmation,
     OrderItem,
-    Restaurant,
     UserProfile,
 )
 from app.schemas.order import (
@@ -22,55 +20,11 @@ from app.schemas.order import (
     OrderPreviewResponse,
     OrderResponse,
 )
+from app.services.guardrail_service import validate_dish_for_profile
+
 
 CONFIRMATION_EXPIRY_MINUTES = 5
 LARGE_ORDER_THRESHOLD = Decimal("2000.00")
-
-
-def validate_dish_for_profile(dish: Dish, profile: UserProfile) -> None:
-    """Reject dishes that violate the user's dietary preferences."""
-
-    diet = profile.diet.lower()
-
-    if diet == "veg" and dish.veg_type != "veg":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"{dish.name} does not satisfy your vegetarian preference.",
-        )
-
-    if diet == "jain":
-        if dish.veg_type != "veg" or not dish.jain_friendly:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"{dish.name} is not suitable for your Jain preference.",
-            )
-
-    if diet == "eggetarian" and dish.veg_type == "nonveg":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"{dish.name} does not satisfy your eggetarian preference.",
-        )
-
-    user_allergens = {
-        str(allergen).strip().casefold()
-        for allergen in (profile.allergens or [])
-    }
-
-    dish_allergens = {
-        str(allergen).strip().casefold()
-        for allergen in (dish.allergens or [])
-    }
-
-    conflicting_allergens = user_allergens.intersection(dish_allergens)
-
-    if conflicting_allergens:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"{dish.name} contains an allergen in your profile: "
-                f"{', '.join(sorted(conflicting_allergens))}."
-            ),
-        )
 
 
 def create_order_preview(
@@ -145,6 +99,7 @@ def create_order_preview(
                 detail="Your cart contains an invalid restaurant item.",
             )
 
+        # Shared backend validation for dietary and allergen restrictions.
         validate_dish_for_profile(dish, profile)
 
         if cart_item.unit_price != dish.price:
@@ -282,7 +237,10 @@ def place_order(
         ):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="This order exceeds INR 2,000. Explicit additional confirmation is required.",
+                detail=(
+                    "This order exceeds INR 2,000. "
+                    "Explicit additional confirmation is required."
+                ),
             )
 
         profile = db.get(UserProfile, user_id)
@@ -347,6 +305,7 @@ def place_order(
                     detail="A dish in your cart is no longer available.",
                 )
 
+            # Revalidate immediately before placing the order.
             validate_dish_for_profile(dish, profile)
 
             if cart_item.unit_price != dish.price:
@@ -403,7 +362,10 @@ def place_order(
         saved_order_query = (
             select(Order)
             .options(selectinload(Order.items))
-            .where(Order.id == order_id, Order.user_id == user_id)
+            .where(
+                Order.id == order_id,
+                Order.user_id == user_id,
+            )
         )
 
         saved_order = db.scalar(saved_order_query)
