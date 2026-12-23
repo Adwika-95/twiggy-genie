@@ -1,12 +1,10 @@
 
-from decimal import Decimal
-
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.main import app
 from app.database.session import SessionLocal
-from app.models import Dish, Restaurant
+from app.models import Cart, Dish, Restaurant
 
 client = TestClient(app)
 
@@ -37,6 +35,13 @@ def get_open_dish_id():
 
         assert dish is not None, "No dish from an open restaurant was found."
         return dish.id
+
+
+def get_cart_updated_at(cart_id):
+    with SessionLocal() as db:
+        cart = db.get(Cart, cart_id)
+        assert cart is not None
+        return cart.updated_at
 
 
 def auth_headers(token):
@@ -199,3 +204,55 @@ def test_users_cannot_access_each_others_carts():
     )
 
     assert other_user_update.status_code == 404
+
+
+def test_cart_updated_at_changes_when_cart_is_modified():
+    token = create_test_token()
+    dish_id = get_open_dish_id()
+    headers = auth_headers(token)
+
+    # First modification: add an item.
+    add_response = client.post(
+        "/api/cart/items",
+        headers=headers,
+        json={"dish_id": dish_id, "quantity": 1},
+    )
+
+    assert add_response.status_code == 200
+
+    cart_id = add_response.json()["id"]
+    item_id = add_response.json()["items"][0]["id"]
+
+    timestamp_after_add = get_cart_updated_at(cart_id)
+    assert timestamp_after_add is not None
+
+    # Second modification: update its quantity.
+    update_response = client.patch(
+        f"/api/cart/items/{item_id}",
+        headers=headers,
+        json={"quantity": 3},
+    )
+
+    assert update_response.status_code == 200
+
+    timestamp_after_update = get_cart_updated_at(cart_id)
+
+    assert timestamp_after_update > timestamp_after_add
+
+    # Third modification: remove the item.
+    delete_response = client.delete(
+        f"/api/cart/items/{item_id}",
+        headers=headers,
+    )
+
+    assert delete_response.status_code == 200
+    assert delete_response.json()["cart"] is None
+
+    timestamp_after_remove = get_cart_updated_at(cart_id)
+
+    assert timestamp_after_remove > timestamp_after_update
+
+    # The empty cart should no longer be active.
+    with SessionLocal() as db:
+        cart = db.get(Cart, cart_id)
+        assert cart.status == "abandoned"

@@ -50,7 +50,10 @@ def add_item_to_cart(
     if cart and cart.restaurant_id != dish.restaurant_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Your cart already contains items from another restaurant. Clear it before switching restaurants.",
+            detail=(
+                "Your cart already contains items from another restaurant. "
+                "Clear it before switching restaurants."
+            ),
         )
 
     if cart is None:
@@ -92,6 +95,9 @@ def add_item_to_cart(
                 unit_price=dish.price,
             )
         )
+
+    # Update the parent cart whenever its contents change.
+    cart.updated_at = func.now()
 
     db.commit()
     return get_active_cart(db, user_id)
@@ -135,6 +141,8 @@ def update_cart_item(
         )
 
     item.quantity = quantity
+    cart.updated_at = func.now()
+
     db.commit()
 
     return get_active_cart(db, user_id)
@@ -177,6 +185,9 @@ def remove_cart_item(
 
     if remaining_item is None:
         cart.status = "abandoned"
+
+    # Also update the timestamp when an item is removed.
+    cart.updated_at = func.now()
 
     db.commit()
 
