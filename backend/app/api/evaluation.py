@@ -38,6 +38,7 @@ def create_evaluation_token(
         allergens=payload.allergens,
         city=payload.city,
         budget=payload.budget,
+        delivery_address=f"Evaluation Test Address, {payload.city}",
     )
 
     user.profile = profile
