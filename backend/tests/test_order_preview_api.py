@@ -1,3 +1,4 @@
+
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -8,7 +9,7 @@ from app.models import Dish, Restaurant, UserProfile
 client = TestClient(app)
 
 
-def create_test_user():
+def create_test_user(delivery_address="Test Address, Chennai"):
     response = client.post(
         "/api/eval/token",
         json={
@@ -26,7 +27,7 @@ def create_test_user():
 
     with SessionLocal() as db:
         profile = db.get(UserProfile, user_id)
-        profile.delivery_address = "Test Address, Chennai"
+        profile.delivery_address = delivery_address
         db.commit()
 
         restaurant_query = (
@@ -96,20 +97,7 @@ def test_order_preview_requires_authentication():
 
 
 def test_order_preview_rejects_missing_delivery_address():
-    token_response = client.post(
-        "/api/eval/token",
-        json={
-            "diet": "veg",
-            "allergens": [],
-            "city": "Chennai",
-            "budget": 500,
-        },
-    )
-    assert token_response.status_code == 200
-
-    headers = {
-        "Authorization": f"Bearer {token_response.json()['access_token']}"
-    }
+    headers = create_test_user(delivery_address=None)
 
     response = client.post(
         "/api/orders/preview",
