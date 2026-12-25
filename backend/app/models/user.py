@@ -43,3 +43,8 @@ class User(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+
+    conversations: Mapped[list["Conversation"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )

@@ -8,6 +8,7 @@ from app.api.auth import router as auth_router
 from app.api.evaluation import router as evaluation_router
 from app.api.cart import router as cart_router
 from app.api.orders import router as orders_router
+from app.api.chat import router as chat_router
 
 from app.mcp.server import mcp_app, mcp_server
 
@@ -50,6 +51,7 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(evaluation_router, prefix="/api")
 app.include_router(cart_router, prefix="/api")
 app.include_router(orders_router, prefix="/api")
+app.include_router(chat_router, prefix="/api")
 
 # MCP Streamable HTTP endpoint
 app.mount("/mcp", mcp_app)
